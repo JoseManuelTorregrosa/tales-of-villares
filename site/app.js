@@ -145,15 +145,12 @@ function vInicio({G, M, J}) {
   const top = M.filter(m => m.g >= Math.max(S.min, MIN_FIABLE)).sort((a, b) => b.pct - a.pct || b.g - a.g).slice(0, 5);
   const wcs = {}; G.forEach(g => { if (g.p.some(s => s[2])) wcs[g.w] = (wcs[g.w] || 0) + 1; });
   const ganador = g => { const s = g.p.find(s => s[2]); return s ? `${nomJ(s[0])} con ${esc(D.mazos[s[1]]?.nombre || 'su mazo')}` : 'sin ganador'; };
+  const K = kpisInicio(G, M, J);
+  const fila = (t, xs) => `<h3 style="margin:18px 0 10px">${t}</h3><div class="kpis">${xs.filter(x => x).map(([v, l, tip]) => `<div class="kpi"${tip ? ` data-tip="${esc(tip)}"` : ''}><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
   return `
-  <div class="kpis">
-    <div class="kpi"><b>${G.length}</b><span>partidas</span></div>
-    <div class="kpi"><b>${J.filter(j => j.g).length}</b><span>jugadores</span></div>
-    <div class="kpi"><b>${M.filter(m => m.g).length}</b><span>mazos usados</span></div>
-    <div class="kpi"><b>${fmt(rondas)}</b><span>rondas por partida</span></div>
-    <div class="kpi"><b>${mins ? fmt(mins / 60) + ' h' : '—'}</b><span>duración media</span></div>
-    <div class="kpi"><b>${pct(tg, G.length)} %</b><span>partidas con daño apuntado</span></div>
-  </div>
+  ${fila('Actividad', K.actividad)}
+  ${fila('Cómo son las partidas', K.partidas)}
+  ${fila('Mazos', K.mazos)}
   ${tg < G.length * .5 ? `<p class="aviso" style="margin-top:14px">Solo ${tg} de ${G.length} partidas tienen el daño apuntado durante la partida. Rivalidades, ritmo y eliminaciones salen solo de esas.</p>` : ''}
   <div class="grid2" style="margin-top:16px">
     <div class="card"><h3>La última semana con partidas</h3>
@@ -176,6 +173,69 @@ function vInicio({G, M, J}) {
       ${(() => { const j = [...J].sort((a, b) => b.rachaMax - a.rachaMax)[0]; return j?.rachaMax > 1 ? `<p><b>Racha más larga:</b> ${esc(j.nombre)}, ${j.rachaMax} victorias seguidas.</p>` : ''; })()}
     </div>
   </div>`;
+}
+
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const COLOR = {W: 'Blanco', U: 'Azul', B: 'Negro', R: 'Rojo', G: 'Verde'};
+function kpisInicio(G, M, J) {
+  const con = G.filter(g => g.d), dias = {}, sem = {}, meses = new Set();
+  con.forEach(g => { dias[g.d] = (dias[g.d] || 0) + 1; sem[new Date(g.d + 'T12:00').getDay()] = (sem[new Date(g.d + 'T12:00').getDay()] || 0) + 1; meses.add(g.d.slice(0, 7)); });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
+  const dTop = top(dias), sTop = top(sem);
+  const horas = G.reduce((s, g) => s + (g.min || 0), 0) / 60;
+  const tamaños = {}; G.forEach(g => tamaños[g.p.length] = (tamaños[g.p.length] || 0) + 1); const mesa = top(tamaños);
+  const tr = G.filter(g => g.t);
+  const daño = tr.reduce((s, g) => s + g.h.reduce((x, h) => x + h[2], 0), 0);
+  const elim = G.reduce((s, g) => s + g.e.length, 0);
+  const mull = G.flatMap(g => g.p.map(s => s[3]).filter(x => x != null));
+  const fun = G.map(g => g.f).filter(x => x != null), salt = G.map(g => g.s).filter(x => x != null);
+  const ganadas = G.filter(g => g.p.some(s => s[2]));
+  const largas = G.filter(g => g.min).sort((a, b) => b.min - a.min)[0];
+  const usados = M.filter(m => m.g);
+  const cmds = new Set(usados.map(m => m.cmd).filter(Boolean));
+  const br = {}; usados.forEach(m => { if (m.bracket) br[m.bracket] = (br[m.bracket] || 0) + m.g; }); const bTop = top(br);
+  const col = {}, colW = {};
+  G.forEach(g => g.p.forEach(s => { const m = D.mazos[s[1]]; if (!m) return; for (const c of (m.ci || '')) { col[c] = (col[c] || 0) + 1; colW[c] = (colW[c] || 0) + s[2]; } }));
+  const cTop = top(col), cMejor = Object.keys(col).filter(c => col[c] >= 30).sort((a, b) => colW[b] / col[b] - colW[a] / col[a])[0];
+  const mono = usados.filter(m => (m.ci || '').length <= 1).length, cinco = usados.filter(m => (m.ci || '').length === 5).length;
+  const activos = J.filter(j => j.g && !j.invitado).length;
+  const deCmd = ganadas.filter(g => g.w === 'commander_damage').length;
+  const conLista = usados.filter(m => m.lista).length;
+  return {
+    actividad: [
+      [G.length, 'partidas'],
+      [activos, 'jugadores'],
+      [horas ? fmt(horas, 0) + ' h' : '—', 'jugando en total'],
+      [meses.size ? fmt(con.length / meses.size, 1) : '—', 'partidas al mes', `${meses.size} meses con partidas`],
+      [dTop ? fecha(dTop[0]) : '—', dTop ? `el día con más partidas (${dTop[1]})` : 'el día con más partidas'],
+      [sTop ? DIAS[sTop[0]] : '—', 'el día de la semana que más se juega', sTop ? `${sTop[1]} partidas` : ''],
+      [fmt(avg(G.map(g => g.p.length))), 'jugadores por mesa', mesa ? `Lo más habitual: mesas de ${mesa[0]} (${pct(mesa[1], G.length)} %)` : ''],
+    ],
+    partidas: [
+      [fmt(avg(G.filter(g => g.r).map(g => g.r))), 'rondas por partida'],
+      [(() => { const m = avg(G.filter(g => g.min).map(g => g.min)); return m ? fmt(m, 0) + ' min' : '—'; })(), 'duración media'],
+      [largas ? fmt(largas.min / 60, 1) + ' h' : '—', 'la partida más larga', largas ? `El ${fecha(largas.d)}, ${largas.r} rondas` : ''],
+      [tr.length ? fmt(daño / tr.length, 0) : '—', 'daño por partida', `Sumando el de todos los jugadores, en ${tr.length} partidas con daño apuntado`],
+      [elim, 'eliminaciones', 'Deducidas del daño: vida a 0, 21 de comandante o 10 venenos'],
+      [pct(deCmd, ganadas.length) + ' %', 'victorias por daño de comandante'],
+      [fmt(avg(mull), 2), 'mulligans por jugador y partida'],
+      [fun.length ? fmt(avg(fun)) + ' / 5' : '—', 'diversión media', `${fun.length} partidas puntuadas`],
+      [salt.length ? fmt(avg(salt)) + ' / 5' : '—', 'salt medio', `${salt.length} partidas puntuadas`],
+      [pct(tr.length, G.length) + ' %', 'partidas con daño apuntado'],
+    ],
+    mazos: [
+      [usados.length, 'mazos usados'],
+      [cmds.size, 'comandantes distintos'],
+      [fmt(usados.length / Math.max(1, activos), 1), 'mazos por jugador'],
+      [bTop ? 'Bracket ' + bTop[0] : '—', 'el bracket más jugado', bTop ? `${pct(bTop[1], Object.values(br).reduce((a, b) => a + b, 0))} % de las partidas con bracket indicado` : ''],
+      [cTop ? COLOR[cTop[0]] : '—', 'el color más jugado', cTop ? `Está en ${pct(cTop[1], G.reduce((s, g) => s + g.p.length, 0))} % de los mazos en mesa` : ''],
+      [cMejor ? COLOR[cMejor] : '—', 'el color que más gana', cMejor ? `${pct(colW[cMejor], col[cMejor])} % de victorias` : ''],
+      [mono, 'mazos de uno o ningún color'],
+      [cinco, 'mazos de cinco colores'],
+      [conLista, 'mazos con lista de Moxfield'],
+    ],
+  };
 }
 
 function barrasH(filas, total, color = 'var(--c1)') {
