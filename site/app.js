@@ -164,6 +164,9 @@ function vInicio({G, M, J}) {
     <div class="card"><h3>Los mazos que más ganan</h3><p class="muted small">Con al menos ${Math.max(S.min, MIN_FIABLE)} partidas.</p>
       ${tabla('top', [['Mazo', m => m.nombre, m => mzLink(m.i)], ['Partidas', m => m.g, m => m.g, 1], ['Victorias', m => m.pct, m => `${m.pct} %`, 1]], top, 2)}
     </div>
+    <div class="card"><h3>¿En qué ronda se acaba la partida?</h3><p class="muted small">Partidas según la ronda en la que terminaron.</p>
+      ${(() => { const c = {}; G.forEach(g => { if (g.r) c[g.r] = (c[g.r] || 0) + 1; }); const xs = Object.keys(c).map(Number); if (!xs.length) return ''; const d = []; for (let r = Math.min(...xs); r <= Math.min(20, Math.max(...xs)); r++) d.push({x: r, y: c[r] || 0}); return barras(d, {tip: d => `Ronda ${d.x}: ${d.y} partidas (${pct(d.y, G.length)} %)`}); })()}
+    </div>
     <div class="card"><h3>Cómo se gana</h3>
       ${barrasH(Object.entries(wcs).map(([k, v]) => ({k: wincon(k), v})).sort((a, b) => b.v - a.v), G.length)}
     </div>
@@ -182,19 +185,28 @@ function barrasH(filas, total, color = 'var(--c1)') {
     <span class="small">${esc(f.k)}</span>${barra(f.v, max, color)}<span class="small muted" style="text-align:right">${f.v} · ${pct(f.v, total)} %</span></div>`).join('');
 }
 
-function vMazos({M}) {
-  const fs = M.filter(m => m.g >= S.min);
-  return `<p class="muted">Haz clic en un mazo para ver su ficha. La puntuación es un Elo calculado con todas las partidas del grupo: sube al ganar, más cuanto más fuertes son los rivales.</p>
+let filtroJ = 'todos';
+function vMazos({M, J}) {
+  const fs = M.filter(m => m.g >= S.min && (filtroJ === 'todos' || m.dueno === +filtroJ) && (!soloLista || m.lista));
+  const rapidos = M.filter(m => m.wr.length >= 5).sort((a, b) => a.ronda - b.ronda).slice(0, 4);
+  const js = J.filter(j => !j.invitado && M.some(m => m.dueno === j.i && m.g)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return `<h3>Los que ganan antes</h3><p class="muted small">Ronda media en la que ganan, con al menos 5 victorias.</p>
+  <div class="mazos" style="margin-bottom:22px">${rapidos.map(m => `<a class="mc" href="#mazo/${m.i}" style="text-decoration:none;color:inherit"><span class="mc-arte" style="background-image:url('${esc(m.arte || '')}')"></span>
+    <span class="mc-cuerpo"><span style="font-size:26px;font-weight:800">Ronda ${fmt(m.ronda)}</span><b>${esc(m.nombre)}</b><span class="muted small">${nomJ(m.dueno)} · ${m.w} victorias</span></span></a>`).join('')}</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+    <label class="muted small" for="fj">Jugador</label><select id="fj" data-filtroj><option value="todos">Todos</option>${js.map(j => `<option value="${j.i}" ${String(j.i) === filtroJ ? 'selected' : ''}>${esc(j.nombre)}</option>`).join('')}</select>
+    <label class="chip"><input type="checkbox" data-sololista ${soloLista ? 'checked' : ''}> Solo los que tienen lista</label></div>
   <div class="card">${tabla('mazos', [
     ['Mazo', m => m.nombre, m => mzLink(m.i) + (m.archivado ? ' <span class="tag">archivado</span>' : '')],
     ['Colores', m => m.ci, m => ci(m.ci)],
-    ['Bracket', m => m.bracket || 0, m => m.bracket || '—', 1],
     ['Partidas', m => m.g, m => m.g, 1],
     ['Victorias', m => m.pct, m => `${m.w} · ${m.pct} %${fiable(m.g)}`, 1],
-    ['Ronda media al ganar', m => m.ronda ?? 99, m => fmt(m.ronda), 1],
+    ['Gana en la ronda', m => m.ronda ?? 99, m => fmt(m.ronda), 1],
+    ['Primer daño', m => avg(m.primero) ?? 99, m => fmt(avg(m.primero)), 1],
     ['Puntuación', m => m.rating ?? 0, m => fmt(m.rating, 0), 1],
-    ['Diversión', m => avg(m.fun) ?? 0, m => fmt(avg(m.fun)), 1],
-  ], fs, 6)}</div>`;
+    ['Lista', m => m.lista ? 1 : 0, m => m.lista ? `<a class="btn" href="${esc(m.lista)}" target="_blank" rel="noopener">${host(m.lista)}</a>` : '<span class="muted small">—</span>', 1],
+  ], fs, 6)}</div>
+  <p class="muted small">Puntuación: un Elo calculado con todas las partidas del grupo; sube al ganar, más cuanto más fuertes son los rivales. Primer daño: ronda media en la que hace su primer daño.</p>`;
 }
 
 function vMazo(id, {M, G}) {
@@ -242,22 +254,6 @@ function vMazo(id, {M, G}) {
   </div>`;
 }
 
-function vJugadores({J}) {
-  const fs = J.filter(j => j.g >= S.min);
-  const top = (o, f = 1) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1])[0]; return e ? `${nomJ(e[0])} <span class="muted">(${e[1]})</span>` : '—'; };
-  return `<div class="card">${tabla('jug', [
-    ['Jugador', j => j.nombre, j => `<b>${esc(j.nombre)}</b>`],
-    ['Partidas', j => j.g, j => j.g, 1],
-    ['Victorias', j => j.pct, j => `${j.w} · ${j.pct} %`, 1],
-    ['Mazos', j => Object.keys(j.mazos).length, j => Object.keys(j.mazos).length, 1],
-    ['Mazo más usado', j => 0, j => { const e = Object.entries(j.mazos).sort((a, b) => b[1] - a[1])[0]; return e ? mzLink(+e[0], false) : '—'; }],
-    ['Su némesis', j => 0, j => top(j.pierde)],
-    ['Gana más a', j => 0, j => top(j.gana)],
-    ['Racha máxima', j => j.rachaMax, j => j.rachaMax, 1],
-  ], fs, 2)}</div>
-  <p class="muted small">Némesis: quien más veces ha ganado una partida en la que estaba este jugador.</p>`;
-}
-
 function matriz(J, f, total, unidad) {
   const js = J.filter(j => j.g >= Math.max(S.min, 1) && !j.invitado).sort((a, b) => b.g - a.g);
   let max = 0; js.forEach(a => js.forEach(b => { if (a !== b) max = Math.max(max, f(a, b)); }));
@@ -269,32 +265,100 @@ function matriz(J, f, total, unidad) {
   }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-function vRivalidades({J}) {
-  return `<div style="display:grid;gap:16px">
-  <div class="card"><h3>Quién gana a quién</h3><p class="muted small">Cada casilla: veces que el jugador de la fila ganó una partida en la que estaba el de la columna.</p>
-    ${matriz(J, (a, b) => a.gana[b.i] || 0, (a, b, v) => `${a.nombre} ganó ${v} de las ${a.con[b.i] || 0} partidas que jugó con ${b.nombre}`, 0)}</div>
-  <div class="card"><h3>Quién pega a quién</h3><p class="muted small">Daño medio por partida que el de la fila hizo al de la columna, en partidas con daño apuntado.</p>
-    ${matriz(J, (a, b) => (a.dmg[b.i] || 0) / Math.max(1, a.con[b.i] || 0), (a, b, v) => `${a.nombre} hizo a ${b.nombre} ${fmt(v)} de daño por partida juntos (${a.dmg[b.i] || 0} en total)`, 1)}</div>
-  <div class="card"><h3>Quién elimina a quién</h3><p class="muted small">Eliminaciones deducidas del daño apuntado: la vida a 0, 21 de daño de comandante o 10 venenos.</p>
-    ${matriz(J, (a, b) => a.el[b.i] || 0, (a, b, v) => `${a.nombre} eliminó ${v} veces a ${b.nombre}`, 0)}</div>
-  </div>`;
+
+// ---------- jugadores ----------
+let soloLista = false, verArch = false;
+const host = u => { try { const h = new URL(u).host.replace('www.', ''); return h.startsWith('moxfield') ? 'Moxfield' : h.startsWith('archidekt') ? 'Archidekt' : h; } catch { return 'la lista'; } };
+function tarjetaMazo(m) {
+  return `<article class="mc">
+    <a href="#mazo/${m.i}" class="mc-arte" style="background-image:url('${esc(m.arte || '')}')" aria-label="Ficha de ${esc(m.nombre)}"></a>
+    <div class="mc-cuerpo"><b>${esc(m.nombre)}</b>
+      <span class="muted small">${esc(m.cmd || 'Comandante sin indicar')}${m.partner ? ' + ' + esc(m.partner) : ''}</span>
+      <span class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ci(m.ci)}${m.bracket ? `<span class="tag">Bracket ${m.bracket}</span>` : ''}${m.archivado ? '<span class="tag">archivado</span>' : ''}
+        <span class="muted">${m.g} partidas${m.g ? ` · ${m.pct} %` : ''}</span></span>
+      <div class="links" style="margin:6px 0 0">${m.lista ? `<a class="btn prim" href="${esc(m.lista)}" target="_blank" rel="noopener">Ver lista en ${host(m.lista)}</a>` : '<span class="muted small">Sin lista enlazada en Playgroup</span>'}
+        <a class="btn" href="#mazo/${m.i}">Estadísticas</a></div></div></article>`;
+}
+const elims = (J, a, b) => J[a].el[b] || 0;
+function vJugadores({J, M}) {
+  const js = J.filter(j => !j.invitado && j.g >= Math.max(1, S.min)).sort((a, b) => b.g - a.g);
+  const maxG = Math.max(1, ...js.map(j => j.g));
+  return `<p class="muted">Haz clic en un jugador para ver sus mazos, con su lista de Moxfield, y sus rivalidades.</p>
+  <div class="jugs">${js.map(j => {
+    const fav = Object.entries(j.mazos).sort((a, b) => b[1] - a[1])[0];
+    const arte = fav ? D.mazos[fav[0]].arte : '';
+    const nem = Object.entries(j.pierde).sort((a, b) => b[1] - a[1])[0];
+    const nm = M.filter(m => m.dueno === j.i && !m.archivado).length;
+    return `<a class="jc" href="#jugador/${j.i}"><span class="jc-arte" style="background-image:url('${esc(arte || '')}')"></span>
+      <span class="jc-cuerpo"><b>${esc(j.nombre)}</b>
+      <span class="jc-num"><span><strong>${j.g}</strong> partidas</span><span><strong>${j.pct} %</strong> victorias</span><span><strong>${nm}</strong> mazos</span></span>
+      <span data-tip="${j.pct} % de victorias">${barra(j.pct, 100, 'var(--c3)')}</span>
+      <span class="muted small">${nem ? `Su némesis: ${nomJ(nem[0])}` : ''}</span></span></a>`;
+  }).join('')}</div>`;
+}
+function vJugador(id, {J, M}) {
+  const j = J[id]; if (!j) return '<p>Jugador no encontrado.</p>';
+  const ms = M.filter(m => m.dueno === id && (verArch || !m.archivado) && (!soloLista || m.lista)).sort((a, b) => !!b.lista - !!a.lista || b.g - a.g);
+  const recibe = J.reduce((s, o) => s + (o.el[id] || 0), 0), hace = Object.values(j.el).reduce((s, x) => s + x, 0);
+  const rivales = J.filter(o => o.i !== id && !o.invitado && (j.con[o.i] || 0) >= 3).sort((a, b) => (j.con[b.i] || 0) - (j.con[a.i] || 0));
+  return `<p><a href="#jugadores">← Todos los jugadores</a></p>
+  <h2 style="margin-top:4px">${esc(j.nombre)}</h2>
+  <div class="kpis">
+    <div class="kpi"><b>${j.g}</b><span>partidas</span></div>
+    <div class="kpi"><b>${j.pct} %</b><span>victorias (${j.w})</span></div>
+    <div class="kpi"><b>${hace}</b><span>eliminaciones hechas</span></div>
+    <div class="kpi"><b>${recibe}</b><span>veces eliminado</span></div>
+    <div class="kpi"><b>${j.rachaMax}</b><span>racha máxima</span></div>
+    <div class="kpi"><b>${fmt(avg(j.mull))}</b><span>mulligans por partida</span></div>
+  </div>
+  <h2>Sus mazos</h2>
+  <div class="chips"><label class="chip"><input type="checkbox" data-sololista ${soloLista ? 'checked' : ''}> Solo los que tienen lista</label>
+  <label class="chip"><input type="checkbox" data-arch ${verArch ? 'checked' : ''}> Mostrar archivados</label></div>
+  <div class="mazos" style="margin-top:14px">${ms.map(tarjetaMazo).join('') || '<p class="muted">Ningún mazo cumple el filtro.</p>'}</div>
+  <h2>Sus rivales</h2><p class="muted small">Con quien ha jugado al menos 3 partidas. Azul: ${esc(j.nombre)}; naranja: el rival. Haz clic para verlo en Rivalidades.</p>
+  <div class="riv">${rivales.map(o => `<button class="card rv" data-par="${j.i},${o.i}">${duelo(J, j, o, true)}</button>`).join('') || '<p class="muted">Sin datos.</p>'}</div>`;
 }
 
-function vRitmo({M}) {
-  const fs = M.filter(m => m.g >= S.min && m.tg > 0);
-  const dpr = m => { const r = m.porRonda; return m.tg ? ((r[1] || 0) + (r[2] || 0) + (r[3] || 0)) / m.tg : 0; };
-  const maxD = Math.max(1, ...fs.map(dpr));
-  return `<p class="muted">Cuándo arranca cada mazo, cuándo gana y cuándo cae. Solo cuentan las partidas con daño apuntado, salvo la ronda al ganar.</p>
-  <div class="card">${tabla('ritmo', [
-    ['Mazo', m => m.nombre, m => mzLink(m.i)],
-    ['Con daño apuntado', m => m.tg, m => m.tg, 1],
-    ['Primer daño (ronda)', m => avg(m.primero) ?? 99, m => fmt(avg(m.primero)), 1],
-    ['Daño en rondas 1 a 3', m => dpr(m), m => `<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end">${fmt(dpr(m))}<span style="width:70px">${barra(dpr(m), maxD, 'var(--c2)')}</span></div>`, 1],
-    ['Gana en la ronda', m => m.ronda ?? 99, m => fmt(m.ronda), 1],
-    ['Victorias antes de la ronda 7', m => m.wr.filter(r => r < 7).length, m => m.wr.filter(r => r < 7).length, 1],
-    ['Daño hecho por partida', m => m.dd / Math.max(1, m.tg), m => fmt(m.dd / Math.max(1, m.tg)), 1],
-    ['Daño recibido por partida', m => m.dr / Math.max(1, m.tg), m => fmt(m.dr / Math.max(1, m.tg)), 1],
-  ], fs, 4, 1)}</div>`;
+// ---------- rivalidades ----------
+function tira(a, b, etiqueta, fa = x => fmt(x, 0)) {
+  const t = a + b, pa = t ? 100 * a / t : 50;
+  return `<div class="tira" data-tip="${esc(etiqueta)}: ${fa(a)} contra ${fa(b)}"><span class="v">${fa(a)}</span>
+    <span class="tb"><i style="width:${pa}%;background:var(--c1)"></i><i style="width:${100 - pa}%;background:var(--c2)"></i></span><span class="v d">${fa(b)}</span><span class="lb">${etiqueta}</span></div>`;
+}
+function duelo(J, a, b, compacto) {
+  const n = a.con[b.i] || 0;
+  const dA = (a.dmg[b.i] || 0) / Math.max(1, n), dB = (b.dmg[a.i] || 0) / Math.max(1, n);
+  return `<div class="duelo${compacto ? ' compacto' : ''}">
+    <div class="duelo-cab"><a href="#jugador/${a.i}" class="pa">${esc(a.nombre)}</a><span class="muted small">${n} partidas juntos</span><a href="#jugador/${b.i}" class="pb">${esc(b.nombre)}</a></div>
+    ${tira(a.gana[b.i] || 0, b.gana[a.i] || 0, 'Victorias con el otro en la mesa')}
+    ${tira(elims(J, a.i, b.i), elims(J, b.i, a.i), 'Eliminaciones del uno al otro')}
+    ${tira(dA, dB, 'Daño por partida al otro', x => fmt(x, 1))}
+  </div>`;
+}
+let caraA = null, caraB = null;
+function vRivalidades({J}) {
+  const js = J.filter(j => !j.invitado && j.g >= Math.max(1, S.min)).sort((a, b) => b.g - a.g);
+  const pares = [];
+  js.forEach((a, x) => js.slice(x + 1).forEach(b => {
+    const n = a.con[b.i] || 0; if (n < 5) return;
+    const e = elims(J, a.i, b.i) + elims(J, b.i, a.i);
+    pares.push({a, b, n, e, int: e / n});
+  }));
+  pares.sort((p, q) => q.e - p.e);
+  if (caraA == null && pares[0]) { caraA = pares[0].a.i; caraB = pares[0].b.i; }
+  const sel = (v, k) => `<select data-cara="${k}">${js.map(j => `<option value="${j.i}" ${j.i === v ? 'selected' : ''}>${esc(j.nombre)}</option>`).join('')}</select>`;
+  const A = J[caraA], B = J[caraB];
+  return `<div class="card"><h3>Cara a cara</h3><p class="muted small">Elige dos jugadores. Azul: el de la izquierda; naranja: el de la derecha.</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${sel(caraA, 'a')}<span class="muted">contra</span>${sel(caraB, 'b')}</div>
+    ${A && B && A !== B ? duelo(J, A, B) : '<p class="muted">Elige dos jugadores distintos.</p>'}</div>
+  <h2>Las grandes rivalidades</h2><p class="muted small">Las parejas que más se han eliminado entre sí (al menos 5 partidas juntos). Haz clic para verlas cara a cara.</p>
+  <div class="riv">${pares.slice(0, 8).map(p => `<button class="card rv" data-par="${p.a.i},${p.b.i}">${duelo(J, p.a, p.b, true)}</button>`).join('')}</div>
+  <details class="card" style="margin-top:16px"><summary><b>Ver las tablas completas</b></summary>
+    <h3 style="margin-top:14px">Quién gana a quién</h3><p class="muted small">Veces que el de la fila ganó una partida en la que estaba el de la columna.</p>
+    ${matriz(J, (a, b) => a.gana[b.i] || 0, (a, b, v) => `${a.nombre} ganó ${v} de las ${a.con[b.i] || 0} partidas que jugó con ${b.nombre}`, 0)}
+    <h3 style="margin-top:14px">Quién elimina a quién</h3><p class="muted small">Deducido del daño apuntado: vida a 0, 21 de comandante o 10 venenos.</p>
+    ${matriz(J, (a, b) => a.el[b.i] || 0, (a, b, v) => `${a.nombre} eliminó ${v} veces a ${b.nombre}`, 0)}
+  </details>`;
 }
 
 let mesaSel = new Set();
@@ -373,34 +437,6 @@ function vRewind() {
 }
 
 
-let soloLista = false, verArch = false;
-function vPersonas({M, J}) {
-  const host = u => { try { const h = new URL(u).host.replace('www.', ''); return h.startsWith('moxfield') ? 'Moxfield' : h.startsWith('archidekt') ? 'Archidekt' : h; } catch { return 'la lista'; } };
-  const conLista = M.filter(m => m.lista && !m.archivado).length;
-  const js = J.filter(j => !j.invitado && M.some(m => m.dueno === j.i)).sort((a, b) => b.g - a.g);
-  const bloques = js.map(j => {
-    const ms = M.filter(m => m.dueno === j.i && (verArch || !m.archivado) && (!soloLista || m.lista)).sort((a, b) => !!b.lista - !!a.lista || b.g - a.g);
-    if (!ms.length) return '';
-    return `<section style="margin-top:22px"><h2 style="margin:0 0 4px">${esc(j.nombre)}</h2>
-      <p class="muted small" style="margin:0 0 12px">${ms.length} ${ms.length === 1 ? 'mazo' : 'mazos'} · ${ms.filter(m => m.lista).length} con lista enlazada · ${j.g} partidas, ${j.pct} % de victorias</p>
-      <div class="mazos">${ms.map(m => `<article class="mc">
-        <a href="#mazo/${m.i}" class="mc-arte" style="background-image:url('${esc(m.arte || '')}')" aria-label="Ficha de ${esc(m.nombre)}"></a>
-        <div class="mc-cuerpo">
-          <b>${esc(m.nombre)}</b>
-          <span class="muted small">${esc(m.cmd || 'Comandante sin indicar')}${m.partner ? ' + ' + esc(m.partner) : ''}</span>
-          <span class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ci(m.ci)}${m.bracket ? `<span class="tag">Bracket ${m.bracket}</span>` : ''}${m.archivado ? '<span class="tag">archivado</span>' : ''}
-            <span class="muted">${m.g} partidas${m.g ? ` · ${m.pct} %` : ''}</span></span>
-          <div class="links" style="margin:6px 0 0">
-            ${m.lista ? `<a class="btn prim" href="${esc(m.lista)}" target="_blank" rel="noopener">Ver lista en ${host(m.lista)}</a>` : '<span class="muted small">Sin lista enlazada en Playgroup</span>'}
-            <a class="btn" href="#mazo/${m.i}">Estadísticas</a>
-          </div>
-        </div></article>`).join('')}</div></section>`;
-  }).join('');
-  return `<p class="muted">Los mazos de cada jugador según Playgroup. ${conLista} ${conLista === 1 ? 'mazo tiene' : 'mazos tienen'} su lista enlazada. Para que salga la tuya, añade el enlace de Moxfield a tu mazo en Playgroup. Se verá en la actualización del lunes.</p>
-  <div class="chips"><label class="chip"><input type="checkbox" data-sololista ${soloLista ? 'checked' : ''}> Solo los que tienen lista</label>
-  <label class="chip"><input type="checkbox" data-arch ${verArch ? 'checked' : ''}> Mostrar archivados</label></div>${bloques || '<p class="muted">Ningún mazo cumple el filtro.</p>'}`;
-}
-
 // ---------- marco ----------
 function filtros() {
   const anios = [...new Set(D.partidas.map(g => g.d.slice(0, 4)))].filter(Boolean).sort();
@@ -410,15 +446,17 @@ function filtros() {
 
 function pinta() {
   const h = location.hash.slice(1) || 'inicio', [v, arg] = h.split('/');
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (v === 'mazo' ? 'mazos' : v)));
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + ({mazo: 'mazos', jugador: 'jugadores', personas: 'jugadores'}[v] || v)));
   filtros();
   const C = calcula();
-  const vistas = {inicio: vInicio, mazos: vMazos, personas: vPersonas, mazo: c => vMazo(+arg, c), jugadores: vJugadores, rivalidades: vRivalidades, ritmo: vRitmo, mesa: vMesa, rewind: vRewind};
+  const vistas = {inicio: vInicio, mazos: vMazos, mazo: c => vMazo(+arg, c), jugadores: vJugadores, jugador: c => vJugador(+arg, c), personas: vJugadores, rivalidades: vRivalidades, rewind: vRewind};
   $('#app').innerHTML = (vistas[v] || vInicio)(C);
 }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-anio]'); if (b) { S.anio = b.dataset.anio; pinta(); return; }
+  const par = e.target.closest('[data-par]');
+  if (par && !e.target.closest('a')) { [caraA, caraB] = par.dataset.par.split(',').map(Number); location.hash = 'rivalidades'; pinta(); scrollTo(0, 0); return; }
   const th = e.target.closest('th[data-col]');
   if (th) {
     const id = th.closest('table').dataset.tabla, st = tabla.st[id], c = +th.dataset.col;
@@ -430,6 +468,8 @@ document.addEventListener('change', e => {
   if (e.target.id === 'min') { S.min = Math.max(0, +e.target.value || 0); pinta(); }
   if (e.target.hasAttribute('data-sololista')) { soloLista = e.target.checked; pinta(); }
   if (e.target.hasAttribute('data-arch')) { verArch = e.target.checked; pinta(); }
+  if (e.target.hasAttribute('data-filtroj')) { filtroJ = e.target.value; pinta(); }
+  if (e.target.dataset.cara) { if (e.target.dataset.cara === 'a') caraA = +e.target.value; else caraB = +e.target.value; pinta(); }
   if (e.target.dataset.mesa != null) { const i = +e.target.dataset.mesa; e.target.checked ? mesaSel.add(i) : mesaSel.delete(i); pinta(); }
 });
 const tip = $('#tip');
