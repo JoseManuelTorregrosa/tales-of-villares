@@ -228,7 +228,7 @@ function kpisInicio(G, M, J) {
       [usados.length, 'mazos usados'],
       [cmds.size, 'comandantes distintos'],
       [fmt(usados.length / Math.max(1, activos), 1), 'mazos por jugador'],
-      [bTop ? 'Bracket ' + bTop[0] : '—', 'el bracket más jugado', bTop ? `${pct(bTop[1], Object.values(br).reduce((a, b) => a + b, 0))} % de las partidas con bracket indicado` : ''],
+      [bTop ? bTop[0] : '—', 'el bracket más jugado', bTop ? `${pct(bTop[1], Object.values(br).reduce((a, b) => a + b, 0))} % de las partidas con bracket indicado` : ''],
       [cTop ? COLOR[cTop[0]] : '—', 'el color más jugado', cTop ? `Está en ${pct(cTop[1], G.reduce((s, g) => s + g.p.length, 0))} % de los mazos en mesa` : ''],
       [cMejor ? COLOR[cMejor] : '—', 'el color que más gana', cMejor ? `${pct(colW[cMejor], col[cMejor])} % de victorias` : ''],
       [mono, 'mazos de uno o ningún color'],
