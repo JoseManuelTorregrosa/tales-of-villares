@@ -315,8 +315,8 @@ function vJugador(id, {J, M}) {
   <div class="chips"><label class="chip"><input type="checkbox" data-sololista ${soloLista ? 'checked' : ''}> Solo los que tienen lista</label>
   <label class="chip"><input type="checkbox" data-arch ${verArch ? 'checked' : ''}> Mostrar archivados</label></div>
   <div class="mazos" style="margin-top:14px">${ms.map(tarjetaMazo).join('') || '<p class="muted">Ningún mazo cumple el filtro.</p>'}</div>
-  <h2>Sus rivales</h2><p class="muted small">Con quien ha jugado al menos 3 partidas. Azul: ${esc(j.nombre)}; naranja: el rival. Haz clic para verlo en Rivalidades.</p>
-  <div class="riv">${rivales.map(o => `<button class="card rv" data-par="${j.i},${o.i}">${duelo(J, j, o, true)}</button>`).join('') || '<p class="muted">Sin datos.</p>'}</div>`;
+  <h2>Sus rivales</h2><p class="muted small">Con quien ha jugado al menos 3 partidas. Azul: ${esc(j.nombre)}; naranja: el rival.</p>
+  <div class="riv">${rivales.map(o => `<div class="card rv">${duelo(J, j, o, true)}</div>`).join('') || '<p class="muted">Sin datos.</p>'}</div>`;
 }
 
 // ---------- rivalidades ----------
@@ -449,7 +449,7 @@ function pinta() {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + ({mazo: 'mazos', jugador: 'jugadores', personas: 'jugadores'}[v] || v)));
   filtros();
   const C = calcula();
-  const vistas = {inicio: vInicio, mazos: vMazos, mazo: c => vMazo(+arg, c), jugadores: vJugadores, jugador: c => vJugador(+arg, c), personas: vJugadores, rivalidades: vRivalidades, rewind: vRewind};
+  const vistas = {inicio: vInicio, mazos: vMazos, mazo: c => vMazo(+arg, c), jugadores: vJugadores, jugador: c => vJugador(+arg, c), personas: vJugadores, rewind: vRewind};
   $('#app').innerHTML = (vistas[v] || vInicio)(C);
 }
 
