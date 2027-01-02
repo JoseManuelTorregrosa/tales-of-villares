@@ -98,3 +98,30 @@ footer{padding:20px clamp(16px,4vw,48px) 40px;color:var(--t3);font-size:13px;bor
 .rv{text-align:left}
 .rv .duelo.compacto{border:0;padding:0}
 details summary{cursor:pointer}
+.ksec{margin:22px 0 10px;display:flex;align-items:center;gap:10px}
+.ksec::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--acc-k)}
+.kpis2{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.kpis2{grid-template-columns:repeat(2,1fr)}}
+.k2.ancho{grid-column:span 2}
+.k2{position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--acc-k) 12%,var(--s1)),var(--s1) 60%);border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px;display:flex;flex-direction:column;gap:6px;overflow:hidden;min-height:128px}
+.k2::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc-k);opacity:.8}
+.k2-top{display:flex;align-items:center;gap:8px}
+.k2-ico{font-size:18px;line-height:1;width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--acc-k) 18%,transparent)}
+.k2-l{color:var(--t2);font-size:12.5px;line-height:1.25}
+.k2 b{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kv{width:100%;height:30px;margin-top:auto}
+.kb{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:auto}
+.kb span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+.kb i{display:block;width:100%;border-radius:3px 3px 1px 1px;background:var(--acc-k);opacity:.35}
+.kb.lab{margin-bottom:12px}
+.kb span{position:relative}
+.kb em{position:absolute;bottom:-12px;font-style:normal;font-size:9.5px;color:var(--t3);line-height:1}
+.km{height:8px;border-radius:4px;background:var(--s2);margin-top:auto;overflow:hidden}
+.km i{display:block;height:100%;border-radius:4px;background:var(--acc-k)}
+.kd{display:flex;gap:5px;margin-top:auto}
+.kd i{width:16px;height:16px;border-radius:50%;background:var(--s2);border:1px solid var(--line)}
+.kd i.on{background:var(--acc-k);border-color:transparent}
+.kd i.mid{background:linear-gradient(90deg,var(--acc-k) 50%,var(--s2) 50%)}
+.kp{display:flex;align-items:flex-end;gap:6px;height:34px;margin-top:auto}
+.kp span{flex:1;height:100%;display:flex;align-items:flex-end}
+.kp i{display:block;width:100%;border-radius:4px 4px 2px 2px;border:1px solid rgba(255,255,255,.15)}
